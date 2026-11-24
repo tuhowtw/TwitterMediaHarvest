@@ -67,6 +67,42 @@ describe('removeBookmarkFromHarvesterButton', () => {
     expect(handleClick).toHaveBeenCalledTimes(1)
   })
 
+  describe('new X frontend markup', () => {
+    const setup = (pressed: 'true' | 'false') => {
+      const bar = document.createElement('div')
+      bar.innerHTML = `
+        <div data-engagement-action="like"><button aria-pressed="false"></button></div>
+        <span class="contents" data-engagement-action="bookmark">
+          <button aria-label="bookmark" aria-pressed="${pressed}" type="button"></button>
+        </span>
+        <button data-engagement-action="share"></button>`
+      const button = document.createElement('div')
+      button.className = 'harvester'
+      bar.appendChild(button)
+      document.body.appendChild(bar)
+      const bookmark = bar.querySelector<HTMLElement>(
+        '[data-engagement-action="bookmark"] button'
+      )!
+      const handleClick = jest.fn()
+      bookmark.addEventListener('click', handleClick)
+      return { button, handleClick }
+    }
+
+    it('clicks the bookmark button when aria-pressed is true', () => {
+      const { button, handleClick } = setup('true')
+
+      expect(removeBookmarkFromHarvesterButton(button)).toBe(true)
+      expect(handleClick).toHaveBeenCalledTimes(1)
+    })
+
+    it('never clicks the bookmark button when aria-pressed is false', () => {
+      const { button, handleClick } = setup('false')
+
+      expect(removeBookmarkFromHarvesterButton(button)).toBe(false)
+      expect(handleClick).not.toHaveBeenCalled()
+    })
+  })
+
   it('does not click a bookmark button belonging to another post', () => {
     const other = document.createElement('article')
     const otherRemove = document.createElement('div')

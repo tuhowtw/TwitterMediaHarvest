@@ -6,6 +6,17 @@
 import { $ } from 'select-dom'
 
 /**
+ * Selector matching X's control for a post that IS bookmarked.
+ * - legacy frontend: `data-testid="removeBookmark"` only exists when bookmarked.
+ * - new frontend: the bookmark button is always rendered; its `aria-pressed`
+ *   is "true" only when bookmarked (never match "false", or we'd add one).
+ */
+const BOOKMARKED_SELECTOR = [
+  '[data-testid="removeBookmark"]',
+  '[data-engagement-action="bookmark"] button[aria-pressed="true"]',
+].join(', ')
+
+/**
  * Clicks X's own "Remove from Bookmarks" button for the post the given
  * harvest button belongs to, if that post is currently bookmarked.
  *
@@ -30,10 +41,7 @@ export const removeBookmarkFromHarvesterButton = (
       node && node !== document.body && !removeBookmarkButton;
       node = node.tagName === 'ARTICLE' ? null : node.parentElement
     ) {
-      removeBookmarkButton = $<HTMLElement>(
-        '[data-testid="removeBookmark"]',
-        node
-      )
+      removeBookmarkButton = $<HTMLElement>(BOOKMARKED_SELECTOR, node)
     }
     if (!removeBookmarkButton) return false
 
