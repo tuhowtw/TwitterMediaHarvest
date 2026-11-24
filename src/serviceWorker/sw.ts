@@ -4,9 +4,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 import { CheckDownloadWasTriggeredBySelf } from '#domain/useCases/checkDownloadWasTriggeredBySelf'
+import AlarmName from '#enums/AlarmName'
 import { getEventPublisher } from '#infra/eventPublisher'
 import { init as initMonitor } from '#monitor'
-import { clientRepo, downloadRepo } from '#provider'
+import { clientRepo, downloadRepo, tweetResponseCache } from '#provider'
 import { getRuntimeId } from '#utils/runtime'
 import handleDownloadChanged from './handlers/handleDownloadChanged'
 import handleNotificationButtonClicked from './handlers/handleNotificationButtonClicked'
@@ -16,7 +17,7 @@ import handleRuntimeInstalled from './handlers/handleRuntimeInstalled'
 import initEventPublisher from './initEventPublisher'
 import { initMessageRouter } from './initMessageRouter'
 import { getMessageRouter } from './messageRouter'
-import Browser from 'webextension-polyfill'
+import Browser, { alarms } from 'webextension-polyfill'
 
 initMonitor({
   providers: {
@@ -55,3 +56,17 @@ Browser.notifications.onClicked.addListener(
 Browser.notifications.onButtonClicked.addListener(
   handleNotificationButtonClicked(eventPublisher)
 )
+
+alarms.create(AlarmName.EvictTweetCache, {
+  periodInMinutes: __DEV__ ? 5 : 1440,
+})
+alarms.onAlarm.addListener(async alarm => {
+  if (alarm.name === AlarmName.EvictTweetCache) {
+    const timeInfo = 'Evict tweet cache'
+    /* eslint-disable no-console */
+    if (__DEV__) console.time(timeInfo)
+    await tweetResponseCache.evictExpired()
+    if (__DEV__) console.timeEnd(timeInfo)
+    /* eslint-enable no-console */
+  }
+})

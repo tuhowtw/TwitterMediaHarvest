@@ -37,7 +37,7 @@ import { DownloadTarget } from '#domain/valueObjects/downloadTarget'
 import type { FilenameSetting } from '#domain/valueObjects/filenameSetting'
 import { Tweet } from '#domain/valueObjects/tweet'
 import type { TweetInfo } from '#domain/valueObjects/tweetInfo'
-import { TweetWithContent } from '#domain/valueObjects/tweetWithContent'
+import type { TweetMediaFile } from '#domain/valueObjects/tweetMediaFile'
 import { setDuration } from '#helpers/time'
 import type { DownloadSettings, FeatureSettings } from '#schema'
 import { isErrorResult, isSuccessResult } from '#utils/result'
@@ -60,7 +60,7 @@ export type InfraProvider = {
   filenameSettingRepo: ISettingsVORepository<FilenameSetting>
   downloadSettingsRepo: ISettingsRepository<DownloadSettings>
   featureSettingsRepo: ISettingsRepository<FeatureSettings>
-  tweetCacheRepo: ICache<TweetWithContent> | ICache<Tweet>
+  tweetCacheRepo: ICache<Tweet>
   downloaderBuilder: DownloaderBuilderMap
   eventPublisher: DomainEventPublisher
   solutionProvider: () => FetchTweetSolution
@@ -135,10 +135,7 @@ export class DownloadTweetMedia implements AsyncUseCase<
       // eslint-disable-next-line no-console
       console.debug(`Get tweet from injection cache (id: ${tweet.id})`)
 
-    const tweetVo =
-      tweet instanceof Tweet ? tweet : tweet.mapBy(props => props.tweet)
-
-    return this.processDownload(tweetInfo, tweetVo, folder)
+    return this.processDownload(tweetInfo, tweet, folder)
   }
 
   private async processDownload(
@@ -174,9 +171,11 @@ export class DownloadTweetMedia implements AsyncUseCase<
   ): Promise<DownloadMediaFileCommand[]> {
     const filenameSetting = await this.infra.filenameSettingRepo.get()
     const { includeVideoThumbnail } = await this.infra.featureSettingsRepo.get()
+    const thumbnaildShouldBeIncluded = (mediaFile: TweetMediaFile) =>
+      includeVideoThumbnail || !mediaFile.isThumbnail
 
     const mediaFiles = tweetToAvailableTweetMediaFiles(tweet).filter(
-      mediaFile => includeVideoThumbnail || !mediaFile.isThumbnail
+      thumbnaildShouldBeIncluded
     )
 
     return Promise.all(

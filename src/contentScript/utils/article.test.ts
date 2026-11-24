@@ -9,10 +9,14 @@ import {
   getTweetIdFromLink,
   isArticleInStatus,
   isArticleInStream,
+  isArticlePhotoMode,
+  isMediaViewerOpenFor,
+  isOwnByEmbedded,
   parseLinks,
   parseTweetInfo,
   selectArtcleMode,
 } from './article'
+import { isX } from './checker'
 import { getAllByTestId } from '@testing-library/dom'
 import 'core-js/actual/url/can-parse'
 import * as E from 'fp-ts/Either'
@@ -21,7 +25,14 @@ import { pipe } from 'fp-ts/lib/function'
 import fs from 'fs/promises'
 import sysPath from 'path'
 
+jest.mock('./checker', () => ({
+  ...jest.requireActual('./checker'),
+  isX: jest.fn(() => false),
+}))
+
 const setPath = (path: string) => history.replaceState(null, '', path)
+const setIsX = (value: boolean) =>
+  (isX as jest.MockedFunction<typeof isX>).mockReturnValue(value)
 
 describe.each([
   {
@@ -182,3 +193,315 @@ describe.each([
     })
   }
 )
+
+it('can check element is own by embedded tweet or not', () => {
+  document.body.innerHTML = `
+    <article id="main">
+      <div data-slot="embedded-tweet-frame">
+        <article id="quoted" />
+      </div>
+    </article>
+  `
+
+  const owner = document.getElementById('main')
+  const ele = document.getElementById('quoted')
+
+  if (!ele || !owner) throw new Error('HTML is wrongly set')
+  expect(isOwnByEmbedded(owner)).toBeFalse()
+  expect(isOwnByEmbedded(ele)).toBeTrue()
+})
+
+it.each([
+  `
+  <div data-harvest-observe-id="Media Viewer">
+    <div>
+      <a href="/someone/status/1/analytics"></a>
+    </div>
+    <div>
+      <ul>
+        <li>
+          <div>
+            <article id="target">
+              <a href="/someone/status/1"></a>
+            </article>
+          </div>
+        </li>
+        <li>
+          <div>
+            <article>
+              <a href="/someone/status/2"></a>
+            </article>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </div>
+  `,
+  `
+  <div data-harvest-observe-id="Media Viewer">
+    <div>
+      <a href="/someone/status/1/analytics"></a>
+    </div>
+    <div>
+      <ul>
+        <li>
+          <div>
+            <article>
+              <a href="/someone/status/2"></a>
+            </article>
+          </div>
+        </li>
+        <li>
+          <div>
+            <article id="target">
+              <a href="/someone/status/1"></a>
+            </article>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </div>
+  `,
+])('can check media viewer is open for article or not', (html: string) => {
+  document.body.innerHTML = html
+
+  const targetArticle = document.getElementById('target')
+  const anotherArticle =
+    document.querySelector<HTMLElement>('article:not([id])')
+
+  if (!targetArticle) throw new Error('HTML is wrongly set')
+  if (!anotherArticle) throw new Error('HTML is wrongly set')
+
+  expect(isMediaViewerOpenFor(targetArticle)).toBeTrue()
+  expect(isMediaViewerOpenFor(anotherArticle)).toBeFalse()
+})
+
+it('should treat the media viewer bar container as photo mode in X', () => {
+  const mockIsX = isX as jest.MockedFunction<typeof isX>
+  mockIsX.mockReturnValue(true)
+  document.body.innerHTML = `
+  <div aria-label="Media Viewer">
+    <div id="bar">
+      <div role="group"><a href="/someone/status/1/analytics"></a></div>
+    </div>
+  </div>
+  `
+
+  const bar = document.getElementById('bar')
+  if (!bar) throw new Error('HTML is wrongly set')
+
+  expect(isArticlePhotoMode(bar)).toBeTrue()
+  expect(getLinksFromArticle(bar)).toEqual(['/someone/status/1/analytics'])
+  mockIsX.mockReturnValue(false)
+})
+
+describe('media viewer thread in legacy frontend', () => {
+  beforeEach(() => {
+    document.body.innerHTML = `
+    <article id="background">
+      <a href="/someone/status/1"><time></time></a>
+    </article>
+    <div aria-labelledby="modal-header">
+      <div><a href="/someone/status/1/analytics"></a></div>
+      <div aria-expanded="true">
+        <article id="focused">
+          <a href="/someone/status/1"><time></time></a>
+          <a href="/someone/status/1/analytics"></a>
+        </article>
+        <article id="reply">
+          <a href="/fan/status/2"><time></time></a>
+        </article>
+      </div>
+    </div>
+    `
+  })
+
+  it.each([
+    { context: 'focused tweet', id: 'focused', expected: true },
+    { context: 'reply without media', id: 'reply', expected: false },
+    { context: 'background tweet', id: 'background', expected: false },
+  ])('should check $context is in photo mode', ({ id, expected }) => {
+    const article = document.getElementById(id)
+    if (!article) throw new Error('HTML is wrongly set')
+
+    expect(isArticlePhotoMode(article)).toBe(expected)
+    expect(articleHasMedia(article)).toBe(expected)
+  })
+
+  it('should parse tweet info of the focused tweet', () => {
+    const article = document.getElementById('focused')
+    if (!article) throw new Error('HTML is wrongly set')
+
+    expect(
+      pipe(article, getLinksFromArticle, parseLinks(getTweetIdFromLink))
+    ).toEqual(O.some('1'))
+  })
+})
+
+it.each([
+  { context: 'native video', link: '', expected: true },
+  {
+    context: 'link card video',
+    link: '<a href="https://example.com" target="_blank"></a>',
+    expected: false,
+  },
+])('should check $context has media', ({ link, expected }) => {
+  setIsX(true)
+  document.body.innerHTML = `
+  <article>
+    <a href="/someone/status/1"><time></time></a>
+    <div><div><video></video></div>${link}</div>
+  </article>
+  `
+  const article = document.querySelector('article')
+  if (!article) throw new Error('HTML is wrongly set')
+
+  expect(articleHasMedia(article)).toBe(expected)
+  setIsX(false)
+})
+
+it('should get links from the analytics link of the article in media viewer thread', () => {
+  const mockIsX = isX as jest.MockedFunction<typeof isX>
+  mockIsX.mockReturnValue(true)
+  document.body.innerHTML = `
+  <div aria-label="Media Viewer">
+    <div>
+      <article id="target">
+        <div>
+          <article>
+            <a href="/analytics_fan/status/2"></a>
+            <a href="/analytics_fan/status/2/photo/1"></a>
+          </article>
+        </div>
+        <a href="/someone/status/1"></a>
+        <a href="/someone/status/1/analytics"></a>
+      </article>
+    </div>
+  </div>
+  `
+
+  const article = document.getElementById('target')
+  if (!article) throw new Error('HTML is wrongly set')
+
+  expect(getLinksFromArticle(article)).toEqual(['/someone/status/1/analytics'])
+  mockIsX.mockReturnValue(false)
+})
+
+it('should keep the video of a tweet quoting a card tweet', () => {
+  setIsX(true)
+  document.body.innerHTML = `
+  <article id="target">
+    <a href="/someone/status/1"><time></time></a>
+    <video></video>
+    <div>
+      <article>
+        <div><div></div><a href="https://example.com" target="_blank"></a></div>
+      </article>
+    </div>
+  </article>
+  `
+  const article = document.getElementById('target')
+  if (!article) throw new Error('HTML is wrongly set')
+
+  expect(articleHasMedia(article)).toBeTrue()
+  setIsX(false)
+})
+
+it('should not treat a card tweet with a photo link as having media', () => {
+  setIsX(true)
+  document.body.innerHTML = `
+  <article id="target">
+    <a href="/someone/status/1"><time></time></a>
+    <div>
+      <div><a href="/someone/status/1/photo/1"></a></div>
+      <a href="https://example.com" target="_blank"></a>
+    </div>
+  </article>
+  `
+  const article = document.getElementById('target')
+  if (!article) throw new Error('HTML is wrongly set')
+
+  expect(articleHasMedia(article)).toBeFalse()
+  setIsX(false)
+})
+
+describe('card detection in legacy frontend', () => {
+  const hasMedia = (html: string) => {
+    document.body.innerHTML = `<article id="target">${html}</article>`
+    const article = document.getElementById('target')
+    if (!article) throw new Error('HTML is wrongly set')
+    return articleHasMedia(article)
+  }
+
+  it('should keep the video of a tweet quoting a card tweet', () => {
+    expect(
+      hasMedia(`
+      <a href="/someone/status/1"><time></time></a>
+      <video></video>
+      <div role="link"><div data-testid="card.wrapper"></div></div>
+      `)
+    ).toBeTrue()
+  })
+
+  it('should ignore the video in a card', () => {
+    expect(
+      hasMedia(`
+      <a href="/someone/status/1"><time></time></a>
+      <div data-testid="card.wrapper"><video></video></div>
+      `)
+    ).toBeFalse()
+  })
+
+  it('should keep the video followed by an absolute link', () => {
+    expect(
+      hasMedia(`
+      <a href="/someone/status/1"><time></time></a>
+      <div><video></video></div>
+      <a href="https://example.com" target="_blank"></a>
+      `)
+    ).toBeTrue()
+  })
+})
+
+describe('parseTweetInfo cache', () => {
+  const setArticle = (inner: string) => {
+    document.body.innerHTML = `<article>${inner}</article>`
+    return document.querySelector('article') as HTMLElement
+  }
+  const link = (href: string) =>
+    `<div data-testid="User-Name"><a href="${href}"></a></div>`
+
+  beforeEach(() => {
+    setIsX(false)
+    setPath('/alice')
+  })
+
+  it('returns the cached info on repeated calls', () => {
+    const article = setArticle(link('/alice/status/1'))
+    const first = parseTweetInfo(article)
+    const second = parseTweetInfo(article)
+
+    if (!E.isRight(first) || !E.isRight(second)) throw new Error('parse failed')
+    expect(second.right).toBe(first.right)
+  })
+
+  it('does not cache failures', () => {
+    const article = setArticle('')
+    expect(E.isLeft(parseTweetInfo(article))).toBeTrue()
+
+    article.innerHTML = link('/alice/status/1')
+    expect(E.isRight(parseTweetInfo(article))).toBeTrue()
+  })
+
+  it('re-parses after the page path changes', () => {
+    const article = setArticle(link('/alice/status/1'))
+    const first = parseTweetInfo(article)
+
+    article.innerHTML = link('/bob/status/2')
+    setPath('/bob')
+    const second = parseTweetInfo(article)
+
+    if (!E.isRight(first) || !E.isRight(second)) throw new Error('parse failed')
+    expect(second.right.tweetId).toBe('2')
+  })
+})

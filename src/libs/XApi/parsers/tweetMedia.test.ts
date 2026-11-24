@@ -1,31 +1,78 @@
 import { parseMedias } from './tweetMedia'
 
-describe('parseMedias animated_gif handling', () => {
-  it('parses animated_gif as type video with tweet_video mp4 url', () => {
-    const medias = [
+describe('parseMedias alt text parsing', () => {
+  const gifVariants = [
+    { bitrate: 0, content_type: 'video/mp4', url: 'https://foo.bar/c.mp4' },
+  ] satisfies XApi.VideoVariant[]
+
+  it.each([
+    [
+      'photo with alt text',
+      {
+        type: 'photo',
+        media_url_https: 'https://foo.bar/a.png',
+        ext_alt_text: 'a photo',
+      },
+      ['a photo'],
+      [],
+    ],
+    [
+      'photo without alt text',
+      { type: 'photo', media_url_https: 'https://foo.bar/b.png' },
+      [undefined],
+      [],
+    ],
+    [
+      'photo with null alt text',
+      {
+        type: 'photo',
+        media_url_https: 'https://foo.bar/b.png',
+        ext_alt_text: null,
+      },
+      [undefined],
+      [],
+    ],
+    [
+      'photo with empty alt text',
+      {
+        type: 'photo',
+        media_url_https: 'https://foo.bar/b.png',
+        ext_alt_text: '',
+      },
+      [undefined],
+      [],
+    ],
+    [
+      'video without alt text',
+      {
+        type: 'video',
+        media_url_https: 'https://foo.bar/v.jpg',
+        video_info: { variants: gifVariants },
+      },
+      [undefined],
+      [undefined],
+    ],
+    [
+      'gif with alt text',
       {
         type: 'animated_gif',
-        media_url_https: 'https://pbs.twimg.com/tweet_video_thumb/hash.jpg',
-        video_info: {
-          variants: [
-            {
-              bitrate: 0,
-              content_type: 'video/mp4',
-              url: 'https://video.twimg.com/tweet_video/hash.mp4',
-            },
-          ],
-        },
+        media_url_https: 'https://foo.bar/c.jpg',
+        ext_alt_text: 'a gif',
+        video_info: { variants: gifVariants },
       },
-    ] satisfies XApi.Media[]
+      ['a gif'],
+      ['a gif'],
+    ],
+  ] satisfies [
+    string,
+    XApi.Media,
+    (string | undefined)[],
+    (string | undefined)[],
+  ][])('maps ext_alt_text to altText: %s', (_, media, imageAlts, videoAlts) => {
+    const result = parseMedias([media])
 
-    const result = parseMedias(medias)
-
-    expect(result.videos).toHaveLength(1)
-    expect(result.videos[0].mapBy(p => p.type)).toBe('video')
-    expect(result.videos[0].isVideo).toBe(true)
-    expect(result.videos[0].mapBy(p => p.url)).toBe(
-      'https://video.twimg.com/tweet_video/hash.mp4'
-    )
+    expect(result.images.map(m => m.mapBy(p => p.altText))).toEqual(imageAlts)
+    expect(result.videos.map(m => m.mapBy(p => p.altText))).toEqual(videoAlts)
   })
 })
 
@@ -85,5 +132,34 @@ describe('parseMedias availability parsing', () => {
     // Images includes video thumbnails, so expect 4 image entries (2 photos + 2 thumbnails)
     expect(imageAvailabilities).toEqual([true, false, true, false])
     expect(videoAvailabilities).toEqual([true, false])
+  })
+})
+
+describe('parseMedias animated_gif handling', () => {
+  it('parses animated_gif as type video with tweet_video mp4 url', () => {
+    const medias = [
+      {
+        type: 'animated_gif',
+        media_url_https: 'https://pbs.twimg.com/tweet_video_thumb/hash.jpg',
+        video_info: {
+          variants: [
+            {
+              bitrate: 0,
+              content_type: 'video/mp4',
+              url: 'https://video.twimg.com/tweet_video/hash.mp4',
+            },
+          ],
+        },
+      },
+    ] satisfies XApi.Media[]
+
+    const result = parseMedias(medias)
+
+    expect(result.videos).toHaveLength(1)
+    expect(result.videos[0].mapBy(p => p.type)).toBe('video')
+    expect(result.videos[0].isVideo).toBe(true)
+    expect(result.videos[0].mapBy(p => p.url)).toBe(
+      'https://video.twimg.com/tweet_video/hash.mp4'
+    )
   })
 })

@@ -3,6 +3,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
+import type { Factory } from '#domain/factories/base'
 import { FeatureSettingsRepository } from '#infra/repositories/featureSettings'
 import { LocalExtensionStorageProxy } from '#infra/storageProxy'
 import { sendMessage } from '#libs/webExtMessage'
@@ -11,6 +12,7 @@ import {
   ResponseType,
 } from '#libs/webExtMessage/messages/captureResponse'
 import { RequestTransactionIdMessage } from '#libs/webExtMessage/messages/requestTransactionId'
+import type { FeatureSettings } from '#schema'
 import { isErrorResult } from '#utils/result'
 import {
   TweetDeckBetaKeyboardMonitor,
@@ -19,7 +21,9 @@ import {
 import './main.sass'
 import TweetDeckBetaObserver from './observers/TweetDeckBetaObserver'
 import TwitterMediaObserver from './observers/TwitterMediaObserver'
-import { isBetaTweetDeck, isTwitter } from './utils/checker'
+import XMediaObserver from './observers/XMediaObserver'
+import type { IHarvestObserver, ObserverOptions } from './observers/types'
+import { isBetaTweetDeck, isTwitter, isX } from './utils/checker'
 import { runtime } from 'webextension-polyfill'
 
 /**
@@ -39,10 +43,11 @@ export const featureSettingsRepo = new FeatureSettingsRepository(
   new LocalExtensionStorageProxy()
 )
 
-const useObserver = (revealNsfw: boolean) => {
-  if (isTwitter()) return new TwitterMediaObserver(revealNsfw)
-  if (isBetaTweetDeck()) return new TweetDeckBetaObserver(revealNsfw)
-  return new TwitterMediaObserver(revealNsfw)
+const useObserver = (observerOptions: ObserverOptions): IHarvestObserver => {
+  if (isX()) return new XMediaObserver(observerOptions)
+  if (isTwitter()) return new TwitterMediaObserver(observerOptions)
+  if (isBetaTweetDeck()) return new TweetDeckBetaObserver(observerOptions)
+  return new TwitterMediaObserver(observerOptions)
 }
 
 const useKeboardMonitor = () => {
@@ -63,34 +68,35 @@ const monitorKeyboardByFlag = (() => {
   }
 })()
 
-featureSettingsRepo
-  .get()
-  .then(feature => {
-    monitorKeyboardByFlag(feature.keyboardShortcut)
-    return feature
-  })
-  .then(feature => {
-    const observer = useObserver(feature.autoRevealNsfw)
-    if (!observer) return
+const featureToObserverOptions: Factory<FeatureSettings, ObserverOptions> = ({
+  autoRevealNsfw,
+}) => ({
+  autoRevealNsfw: autoRevealNsfw,
+})
 
-    window.addEventListener(
-      'focus',
-      (() => {
-        let hasFocused = false
-        return () => {
-          monitorKeyboardByFlag(feature.keyboardShortcut)
-          observer.initialize()
-          if (!hasFocused) {
-            observer.observeRoot()
-            hasFocused = true
-          }
+featureSettingsRepo.get().then(feature => {
+  monitorKeyboardByFlag(feature.keyboardShortcut)
+  const observer = useObserver(featureToObserverOptions(feature))
+  if (!observer) return
+
+  window.addEventListener(
+    'focus',
+    (() => {
+      let hasFocused = false
+      return () => {
+        monitorKeyboardByFlag(feature.keyboardShortcut)
+        observer.initialize()
+        if (!hasFocused) {
+          observer.observe()
+          hasFocused = true
         }
-      })()
-    )
+      }
+    })()
+  )
 
-    observer.observeRoot()
-    return feature
-  })
+  observer.observe()
+  return feature
+})
 
 type ResponseTypeCriteria = {
   type: ResponseType
@@ -121,6 +127,38 @@ const responseTypeCriterias: ResponseTypeCriteria[] = [
     type: ResponseType.SearchTimeline,
     endpoint: 'SearchTimeline',
   },
+  {
+    type: ResponseType.UserOriginalsTimeline,
+    endpoint: 'UserOriginalsTimeline',
+  },
+  {
+    type: ResponseType.SearchByRawQuery,
+    endpoint: 'SearchByRawQuery',
+  },
+  {
+    type: ResponseType.UserRepliesTimeline,
+    endpoint: 'UserRepliesTimeline',
+  },
+  {
+    type: ResponseType.UserRepostsTimeline,
+    endpoint: 'UserRepostsTimeline',
+  },
+  {
+    type: ResponseType.UserVideoTimeline,
+    endpoint: 'UserVideoTimeline',
+  },
+  { type: ResponseType.UserPhotoTimeline, endpoint: 'UserPhotoTimeline' },
+  { type: ResponseType.LikesQuery, endpoint: 'likesQuery' },
+  { type: ResponseType.BookmarkTimeline, endpoint: 'BookmarkTimeline' },
+  {
+    type: ResponseType.TweetNotificationsQuery,
+    endpoint: 'tweetNotificationsQuery',
+  },
+  { type: ResponseType.ListTimeline, endpoint: 'ListTimeline' },
+  {
+    type: ResponseType.NotificationsDeviceFollow,
+    endpoint: 'device_follow.json',
+  },
 ]
 
 const detectResponseTypeByEndpoint = (path: string): ResponseType => {
@@ -131,14 +169,25 @@ const detectResponseTypeByEndpoint = (path: string): ResponseType => {
   return ResponseType.Unknown
 }
 
+/* eslint-disable no-console */
 document.addEventListener('mh:media-response', async e => {
-  await sendMessage(
-    new CaptureResponseMessage({
-      type: detectResponseTypeByEndpoint(e.detail.path),
-      body: e.detail.body,
-    })
-  )
+  const { path, body } = e.detail
+  const type = detectResponseTypeByEndpoint(path)
+
+  if (__DEV__) {
+    if (type === ResponseType.Unknown)
+      console.warn(`[MH:ContentScript] Unknown response type for ${path}`)
+    else console.debug(`[MH:ContentScript] Received ${type} response ${path}`)
+  }
+
+  const response = await sendMessage(new CaptureResponseMessage({ type, body }))
+
+  if (__DEV__ && response.status === 'error')
+    console.warn(
+      `[MH:ContentScript] Failed to send ${type} response: ${response.reason}`
+    )
 })
+/* eslint-enable no-console */
 
 runtime.onMessage.addListener((message, _sender, sendResponse) => {
   const messageResult = RequestTransactionIdMessage.validate(message)
@@ -181,7 +230,7 @@ runtime.onMessage.addListener((message, _sender, sendResponse) => {
  */
 function makePageScriptSharedObject<T>(
   object: T,
-  options?: { cloneFunctions?: boolean; wrapReflectors?: boolean }
+  options?: Parameters<typeof cloneInto<T>>[2]
 ): T {
   if (__FIREFOX__) {
     return cloneInto(object, window, options)

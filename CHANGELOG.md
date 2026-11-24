@@ -4,6 +4,53 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.5.9] - 2026-11-20
+### Added
+- Cache tweets from the profile Photos timeline, so downloads from that page use the cached tweet data.
+
+### Fixed
+- Fix `Conflict Extensions` diagnostic stopping with an error when a test download cannot start. The extension is now shown as unknown and the scan completes.
+- Fix `Conflict Extensions` diagnostic running forever when the finished test download cannot be checked.
+- Show an error message in `Conflict Extensions` diagnostic when installed extensions cannot be listed, and a "permission was not granted" message when the permission request fails.
+- Fix Simplified Chinese "Diagnostic is running..." message using Traditional Chinese characters.
+- Fix download button sometimes not appearing on X's timelines when the page was detected as guest mode.
+- Fix download button missing on the opened tweet in the media viewer's thread on X's legacy frontend.
+
+## [4.5.8] - 2026-11-08
+### Added
+- Support downloading media while browsing X without logging in. [#352](https://github.com/EltonChou/TwitterMediaHarvest/pull/352)
+- Cache tweets from the profile Originals timeline and the new search results response, so downloads from those pages use the cached tweet data.
+
+### Changed
+- Highlight the download button in harvest yellow on hover instead of X's blue.
+
+### Fixed
+- Fix download button placement and tweet link detection when browsing X without logging in.
+- Fix download button not showing on X's new frontend.
+- Fix download button missing in the media viewer, including multi-image tweets, and in the tweets alongside it.
+- Fix screen readers announcing the download button as "Share".
+- Fix like and repost counts crowding the download button in narrow action bars.
+- Fix downloads failing or using extra API requests when a fetched tweet could not be saved to the browser cache.
+- Fix download button appearing on link-card videos, such as ad cards, on X's new frontend.
+- Fix keyboard download shortcut doing nothing on a focused tweet on X's new frontend.
+
+## [4.5.7] - 2026-06-18
+### Changed
+- Rename the popup toggle "Auto-reveal sensitive" to "Auto-Reveal NSFW" and widen the popup.
+
+### Fixed
+- Fix tweet response cache growing without limit by evicting expired entries.
+
+## [4.5.6] - 2026-06-16
+### Fixed
+- Fix cache not being fully cleared in some cases when cleaning the cache.
+- Fix "Report issues" typo in About page.
+
+## [4.5.5] - 2026-06-14
+### Added
+- Add notification timeline cache support.
+- Add cache cleaning button in About page. [#325](https://github.com/EltonChou/TwitterMediaHarvest/pull/325)
+
 ## [4.5.4] - 2026-05-21
 ### Fixed
 - Fix tweet parsing. [#319](https://github.com/EltonChou/TwitterMediaHarvest/pull/319)
@@ -249,6 +296,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Fixed download button color in reply-restricted tweet.
 - Fixed media checking in embed tweet.
 
+[4.5.9]: https://github.com/EltonChou/TwitterMediaHarvest/compare/v4.5.8...v4.5.9
+[4.5.8]: https://github.com/EltonChou/TwitterMediaHarvest/compare/v4.5.7...v4.5.8
+[4.5.7]: https://github.com/EltonChou/TwitterMediaHarvest/compare/v4.5.6...v4.5.7
+[4.5.6]: https://github.com/EltonChou/TwitterMediaHarvest/compare/v4.5.5...v4.5.6
+[4.5.5]: https://github.com/EltonChou/TwitterMediaHarvest/compare/v4.5.4...v4.5.5
 [4.5.4]: https://github.com/EltonChou/TwitterMediaHarvest/compare/v4.5.3...v4.5.4
 [4.5.3]: https://github.com/EltonChou/TwitterMediaHarvest/compare/v4.5.2...v4.5.3
 [4.5.2]: https://github.com/EltonChou/TwitterMediaHarvest/compare/v4.5.1...v4.5.2

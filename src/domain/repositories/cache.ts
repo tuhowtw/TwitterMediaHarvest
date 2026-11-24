@@ -29,4 +29,18 @@ export interface ICache<T> {
    * @returns Promise resolving to an UnsafeTask representing the batch save operation
    */
   saveAll(...items: T[]): Promise<UnsafeTask>
+  /**
+   * Clean the cache.
+   */
+  clean(): Promise<UnsafeTask>
+}
+
+/**
+ * A cache that can evict entries past their TTL.
+ */
+export interface IExpirableCache<T> extends ICache<T> {
+  /**
+   * Evict all entries older than the cache's TTL.
+   */
+  evictExpired(): Promise<UnsafeTask>
 }

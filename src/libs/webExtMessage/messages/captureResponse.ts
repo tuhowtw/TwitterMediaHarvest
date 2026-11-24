@@ -28,6 +28,17 @@ export const enum ResponseType {
   CommunitiesExploreTimeline = 'CommunitiesExploreTimeline',
   ListLatestTweetsTimeline = 'ListLatestTweetsTimeline',
   SearchTimeline = 'SearchTimeline',
+  UserOriginalsTimeline = 'UserOriginalsTimeline',
+  SearchByRawQuery = 'SearchByRawQuery',
+  UserRepliesTimeline = 'UserRepliesTimeline',
+  UserRepostsTimeline = 'UserRepostsTimeline',
+  UserVideoTimeline = 'UserVideoTimeline',
+  UserPhotoTimeline = 'UserPhotoTimeline',
+  LikesQuery = 'likesQuery',
+  BookmarkTimeline = 'BookmarkTimeline',
+  TweetNotificationsQuery = 'tweetNotificationsQuery',
+  ListTimeline = 'ListTimeline',
+  NotificationsDeviceFollow = 'NotificationDeviceFollow',
   Unknown = 0,
 }
 
@@ -59,7 +70,18 @@ const messageSchema: Joi.ObjectSchema<
         ResponseType.CommunitiesExploreTimeline,
         ResponseType.ListLatestTweetsTimeline,
         ResponseType.HomeLatestTimeline,
-        ResponseType.SearchTimeline
+        ResponseType.SearchTimeline,
+        ResponseType.UserOriginalsTimeline,
+        ResponseType.SearchByRawQuery,
+        ResponseType.UserRepliesTimeline,
+        ResponseType.UserRepostsTimeline,
+        ResponseType.UserVideoTimeline,
+        ResponseType.UserPhotoTimeline,
+        ResponseType.LikesQuery,
+        ResponseType.BookmarkTimeline,
+        ResponseType.TweetNotificationsQuery,
+        ResponseType.ListTimeline,
+        ResponseType.NotificationsDeviceFollow
       )
       .required(),
     body: Joi.string().required(),

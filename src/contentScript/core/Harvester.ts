@@ -5,23 +5,47 @@
  */
 import downloadButtonBSVG from '#assets/icons/twitter-download-b.svg'
 import downloadButtonSVG from '#assets/icons/twitter-download.svg'
+import { toErrorResult, toSuccessResult } from '#utils/result'
 import { selectArtcleMode } from '../utils/article'
 import { checkButtonStatus, makeButtonListener } from '../utils/button'
+import { isAnonymousMode, isX } from '../utils/checker'
 import { createElementFromHTML } from '../utils/helper'
 import * as E from 'fp-ts/Either'
 import * as IOE from 'fp-ts/IOEither'
 import { flow, pipe } from 'fp-ts/function'
 import { $ } from 'select-dom'
 
-const removeButtonStatsText = (btnContainer: HTMLElement) =>
-  $(
-    '[data-testid="app-text-transition-container"] > span > span',
-    btnContainer
-  )?.remove()
+const removeButtonStatsText = (btnContainer: HTMLElement) => {
+  if (isAnonymousMode()) {
+    const buttoneElement = $('[aria-label="Reply', btnContainer)
+    buttoneElement?.nextElementSibling?.remove()
+    buttoneElement?.removeAttribute('aria-label')
+  } else {
+    $(
+      '[data-testid="app-text-transition-container"] > span > span',
+      btnContainer
+    )?.remove()
+  }
+}
 
-const bleachButton = <T extends HTMLElement>(sampleButton: T) => {
+/** Identity and state of the sample button (e.g. id, menu trigger, expanded). */
+const isStateAttribute = (name: string) =>
+  name === 'id' || name.startsWith('aria-') || name.startsWith('data-')
+
+const removeButtonState = (button: HTMLElement) => {
+  for (const ele of [button, ...button.querySelectorAll('*')])
+    for (const { name } of [...ele.attributes])
+      if (isStateAttribute(name)) ele.removeAttribute(name)
+
+  // The wrapper is the focusable control.
+  button.setAttribute('tabindex', '-1')
+}
+
+export const bleachButton = <T extends HTMLElement>(sampleButton: T) => {
   const emptyButton = sampleButton.cloneNode(true) as T
   removeButtonStatsText(emptyButton)
+  removeButtonState(emptyButton)
+
   return emptyButton
 }
 
@@ -48,14 +72,18 @@ const richIconSibling =
 
 const getActionBar = (article: HTMLElement) =>
   pipe(
-    $('[role="group"][aria-label]', article) ||
-      $('.r-18u37iz[role="group"][id^="id__"]', article),
+    isX()
+      ? $('[data-engagement-action="share"]', article)?.parentElement
+      : $('.\\@container', article) ||
+          $('[role="group"][aria-label]', article) ||
+          $('[role="group"][id^="id__"]', article),
     E.fromNullable('Failed to get action bar.')
   )
 
 const getSampleButton = (article: HTMLElement) =>
   pipe(
-    $('[data-testid="reply"] > div', article),
+    $('[data-testid="reply"] > div', article) ||
+      $('[data-engagement-action="share"]', article), // For anonymous mode
     E.fromNullable('Failed to get sample button')
   )
 
@@ -101,7 +129,10 @@ export const makeHarvestButton = (article: HTMLElement) =>
     IOE.tap(ctx => pipe(ctx.actionBar.appendChild(ctx.buttonB), IOE.of)),
     IOE.tap(ctx => pipe(checkButtonStatus(ctx.buttonA), IOE.of)),
     IOE.tap(ctx => pipe(checkButtonStatus(ctx.buttonB), IOE.of)),
-    IOE.map(() => 'ok')
+    IOE.match(
+      e => toErrorResult(new Error(e)),
+      () => toSuccessResult('ok')
+    )
   )
 
 const wrapButton =
@@ -109,7 +140,7 @@ const wrapButton =
     pipe(
       E.of({
         wrapper: createElementFromHTML(`
-        <div class="harvester ${mode} harvester-folder-${folder}" data-testid="harvester-button-${folder}" data-harvest-ref="U2FsdGVkX18434vXoO+1oS21I0YQm8zFX6xy775AvdCpmSEOQHO9ns7wa518zD8t" data-folder="${folder}">
+        <div class="harvester ${mode} ${isX() ? 'x' : ''} harvester-folder-${folder}" data-testid="harvester-button-${folder}" data-harvest-ref="U2FsdGVkX18434vXoO+1oS21I0YQm8zFX6xy775AvdCpmSEOQHO9ns7wa518zD8t" data-folder="${folder}">
           <div aria-haspopup="true" aria-label="Media Harvest ${folder.toUpperCase()}" role="button" data-focusable="true" tabindex="0" \
           style="display: flex;justify-content: center;"></div>
         </div>

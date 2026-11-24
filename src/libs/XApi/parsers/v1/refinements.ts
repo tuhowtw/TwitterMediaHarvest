@@ -31,6 +31,18 @@ export const isMediaTweet = (
   return Object.hasOwn(entities, 'media')
 }
 
+export const isMediaTweetLegacy = (
+  tweet: XApi.TweetLegacy
+): tweet is XApi.MediaTweetLegacy => {
+  if (!('extended_entities' in tweet)) return false
+  const extendedEntities = tweet.extended_entities
+  return (
+    typeof extendedEntities === 'object' &&
+    extendedEntities !== null &&
+    Object.hasOwn(extendedEntities, 'media')
+  )
+}
+
 export const isRetweet = (tweet: XApi.TweetLike): tweet is XApi.RetweetTweet =>
   'retweeted_status_result' in tweet.legacy
 
@@ -103,5 +115,60 @@ const userSchema: Joi.ObjectSchema<XApi.User> = Joi.object({
 
 export const isUser = (user: XApi.BaseUser): user is XApi.User => {
   const { error } = baseUserSchema.concat(userSchema).validate(user)
+  return error === undefined
+}
+
+const restIdTweetBodySchema: Joi.ObjectSchema<XApi.TweetByRestIdBody> =
+  Joi.object({
+    data: Joi.object({
+      tweetResult: Joi.object()
+        .custom((value, helper) =>
+          isTweetResult(value) ? value : helper.error('any.invalid')
+        )
+        .required(),
+    }).required(),
+  })
+
+export const isRestIdTweetBody = (
+  body: unknown
+): body is XApi.TweetByRestIdBody => {
+  const { error } = restIdTweetBodySchema.validate(body)
+  return error === undefined
+}
+
+const tweetDetailBodySchema: Joi.ObjectSchema<XApi.TweetDetailBody> =
+  Joi.object({
+    data: Joi.object({
+      threaded_conversation_with_injections_v2: Joi.object({
+        instructions: Joi.array().required(),
+      })
+        .required()
+        .unknown(true),
+    })
+      .required()
+      .unknown(true),
+  }).unknown(true)
+
+export const isTweetDetailBody = (
+  body: unknown
+): body is XApi.TweetDetailBody => {
+  const { error } = tweetDetailBodySchema.validate(body)
+  return error === undefined
+}
+
+const deviceFollowBodySchema: Joi.ObjectSchema<XApi.NotificationDeviceFollowBody> =
+  Joi.object({
+    globalObjects: Joi.object({
+      users: Joi.object().required(),
+      tweets: Joi.object().required(),
+    })
+      .required()
+      .unknown(true),
+  }).unknown(true)
+
+export const isDeviceFollowBody = (
+  body: unknown
+): body is XApi.NotificationDeviceFollowBody => {
+  const { error } = deviceFollowBodySchema.validate(body)
   return error === undefined
 }
