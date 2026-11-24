@@ -49,6 +49,41 @@ describe('removeBookmarkFromHarvesterButton', () => {
     expect(handleClick).not.toHaveBeenCalled()
   })
 
+  it('finds the remove-bookmark button when the action bar has no role="group"', () => {
+    const article = document.createElement('article')
+    const bar = document.createElement('div')
+    bar.className = '@container'
+    const button = document.createElement('div')
+    button.className = 'harvester'
+    const removeBookmarkButton = document.createElement('div')
+    removeBookmarkButton.setAttribute('data-testid', 'removeBookmark')
+    const handleClick = jest.fn()
+    removeBookmarkButton.addEventListener('click', handleClick)
+    bar.append(button, removeBookmarkButton)
+    article.appendChild(bar)
+    document.body.appendChild(article)
+
+    expect(removeBookmarkFromHarvesterButton(button)).toBe(true)
+    expect(handleClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not click a bookmark button belonging to another post', () => {
+    const other = document.createElement('article')
+    const otherRemove = document.createElement('div')
+    otherRemove.setAttribute('data-testid', 'removeBookmark')
+    const otherClick = jest.fn()
+    otherRemove.addEventListener('click', otherClick)
+    other.appendChild(otherRemove)
+    const article = document.createElement('article')
+    const button = document.createElement('div')
+    button.className = 'harvester'
+    article.appendChild(button)
+    document.body.append(other, article)
+
+    expect(removeBookmarkFromHarvesterButton(button)).toBe(false)
+    expect(otherClick).not.toHaveBeenCalled()
+  })
+
   it('returns false without throwing when there is no action bar ancestor', () => {
     const button = document.createElement('div')
     button.className = 'harvester'

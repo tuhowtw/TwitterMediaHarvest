@@ -15,19 +15,26 @@ import { $ } from 'select-dom'
  *
  * @param button A harvester button element (`.harvester`).
  * @returns `true` if the bookmark button was found and clicked, `false`
- * otherwise (not bookmarked, or the action bar couldn't be located).
+ * otherwise (not bookmarked, or the post couldn't be located).
  */
 export const removeBookmarkFromHarvesterButton = (
   button: HTMLElement
 ): boolean => {
   try {
-    const actionBar = button.closest<HTMLElement>('[role="group"]')
-    if (!actionBar) return false
-
-    const removeBookmarkButton = $<HTMLElement>(
-      '[data-testid="removeBookmark"]',
-      actionBar
-    )
+    // X's action bar markup varies (role="group", `.@container`, ...), so
+    // walk up from the button and take the nearest ancestor that contains the
+    // remove-bookmark control, stopping at the post's <article>.
+    let removeBookmarkButton: HTMLElement | undefined
+    for (
+      let node = button.parentElement;
+      node && node !== document.body && !removeBookmarkButton;
+      node = node.tagName === 'ARTICLE' ? null : node.parentElement
+    ) {
+      removeBookmarkButton = $<HTMLElement>(
+        '[data-testid="removeBookmark"]',
+        node
+      )
+    }
     if (!removeBookmarkButton) return false
 
     removeBookmarkButton.click()
