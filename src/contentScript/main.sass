@@ -56,7 +56,7 @@ $harvest-yellow: rgb(241, 185, 26)
 $folder-b-blue: rgb(29, 161, 242)
 
 .harvester-folder-b
-  margin-left: 2px !important
+  margin-inline-start: 2px !important
   &:hover, &:hover:active
     svg
       fill: $folder-b-blue !important
@@ -76,10 +76,10 @@ $folder-b-blue: rgb(29, 161, 242)
   -webkit-box-direction: normal
   -webkit-box-orient: horizontal
   flex-direction: row
-  margin-left: 3em
+  margin-inline-start: 3em
   +download-button-svg
   &.x
-    margin-left: unset !important
+    margin-inline-start: unset !important
     // X's hover colors (`hover:text-brand`, `before:bg-brand/10`) read this variable.
     --x-fg-brand: #{$harvest-yellow}
   &.status
@@ -92,11 +92,11 @@ $folder-b-blue: rgb(29, 161, 242)
     -webkit-box-flex: 1
     flex-grow: 0
     flex-basis: auto
-    margin-left: 12px // it should be `unset` when be in anonymous mode
+    margin-inline-start: 12px // it should be `unset` when be in anonymous mode
   &.photo
     // The viewer's focused tweet in its thread has a narrow bar, as a stream tweet does.
     article &
-      margin-left: 12px
+      margin-inline-start: 12px
       &:hover .photoBG
         background: rgba(241, 185, 26, 0.1)
       &:hover:active .photoBG

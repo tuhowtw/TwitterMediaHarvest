@@ -47,7 +47,13 @@ import {
   Thead,
   Tr,
 } from '@chakra-ui/react'
-import React, { ForwardedRef, memo, useImperativeHandle, useRef } from 'react'
+import React, {
+  ForwardedRef,
+  memo,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+} from 'react'
 import {
   BiChevronLeft,
   BiChevronRight,
@@ -134,7 +140,7 @@ const ItemUser = memo((props: ItemUserProps) => {
     <Box>
       <Text>{props.name}</Text>
       <Text mt={'1'}>
-        <Link href={userUrl} target="_blank">
+        <Link href={userUrl} target="_blank" dir="ltr">
           {'@' + props.account}
         </Link>
       </Text>
@@ -295,17 +301,29 @@ export const PageNavigator = (props: PageNavigatorProps) => (
   <HStack>
     <IconButton
       aria-label={i18n('Previous page', 'options:history')}
-      icon={<Icon boxSize={8} as={BiChevronLeft} />}
+      icon={
+        <Icon
+          boxSize={8}
+          as={BiChevronLeft}
+          _rtl={{ transform: 'scaleX(-1)' }}
+        />
+      }
       onClick={props.prevPage}
       background={'transparent'}
       data-testid="table-nav-prevPage"
     />
     <Box minW={'8ch'} textAlign={'center'}>
-      <Text>{`${props.currentPage} / ${props.totalPages}`}</Text>
+      <Text dir="ltr">{`${props.currentPage} / ${props.totalPages}`}</Text>
     </Box>
     <IconButton
       aria-label={i18n('Next page', 'options:history')}
-      icon={<Icon boxSize={8} as={BiChevronRight} />}
+      icon={
+        <Icon
+          boxSize={8}
+          as={BiChevronRight}
+          _rtl={{ transform: 'scaleX(-1)' }}
+        />
+      }
       onClick={props.nextPage}
       background={'transparent'}
       data-testid="table-nav-nextPage"
@@ -331,6 +349,7 @@ export const ActionBar = (props: HistoryTableActionBarProps) => (
 interface PortableHistoryActionBarProps {
   export: () => Promise<void>
   import: () => Promise<void>
+  isImporting?: boolean
 }
 
 export const PortableHistoryActionBar = (
@@ -341,6 +360,7 @@ export const PortableHistoryActionBar = (
       aria-label={i18n('Import', 'options:history')}
       leftIcon={<Icon boxSize={5} as={FaFileExport} />}
       onClick={props.import}
+      isLoading={props.isImporting}
       data-testid="history-action-import"
     >
       {i18n('Import', 'options:history')}
@@ -563,11 +583,11 @@ interface LegacyUploadComponent {
   click: HTMLInputElement['click']
 }
 
-const LegacyUploadHistory = (props: UploadHistoryProps) => {
+const LegacyUploadHistory = ({ importFunc, ref }: UploadHistoryProps) => {
   const uploadFileRef = useRef<HTMLInputElement>(null)
 
   useImperativeHandle<LegacyUploadComponent, LegacyUploadComponent>(
-    props.ref,
+    ref,
     () => ({
       click() {
         uploadFileRef.current?.click()
@@ -588,7 +608,7 @@ const LegacyUploadHistory = (props: UploadHistoryProps) => {
     if (!isConfirmed) return
 
     const content = await file.arrayBuffer()
-    const error = await props.importFunc(content)
+    const error = await importFunc(content)
     alertImportResult(error)
 
     resetUploadFile()
@@ -628,12 +648,17 @@ const HistoryTable = ({
 }: HistoryTableProps) => {
   useObjectURLRevoker(downloadRepo, checkDownloadIsOwnBySelf)
 
+  const searchDownloadHistoryUseCase = useMemo(
+    () =>
+      new SearchDownloadHistoryUseCase(
+        searchDownloadHistory,
+        searchTweetIdsByHashtags
+      ),
+    [searchDownloadHistory, searchTweetIdsByHashtags]
+  )
   const downloadHistory = useDownloadHistory({
     initItemPerPage: 20,
-    searchDownloadHistoryUseCase: new SearchDownloadHistoryUseCase(
-      searchDownloadHistory,
-      searchTweetIdsByHashtags
-    ),
+    searchDownloadHistoryUseCase,
     portableDownloadHistoryRepo: portableDownloadHistoryRepo,
     downloadHistoryRepo: downloadHistoryRepo,
   })
@@ -742,6 +767,7 @@ const HistoryTable = ({
       </TableContainer>
       <PortableHistoryActionBar
         export={exportHistory}
+        isImporting={downloadHistory.info.isImporting}
         import={
           IS_FILE_PICKER_SUPPORTED
             ? importHistory(downloadHistory.handler.import)
