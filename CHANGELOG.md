@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+### Fixed
+- Fix download button missing on most timeline posts, and the media viewer and page navigation not being watched, after X removed the `urt:` timeline container in December 2026 (#403).
+
 ## [4.5.12] - 2026-11-29
 ### Added
 - Show a loading spinner on the download history Import button while a history file is being imported, and refresh the history table once the import succeeds.
