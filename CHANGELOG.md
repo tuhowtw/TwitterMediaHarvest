@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.5.13] - 2026-12-08
+### Fixed
+- Fix download buttons not appearing and sensitive media not being revealed after X's latest page update.
+- Fix download button getting stuck loading when the extension fails to respond, so the download can be retried (introduced in v4.3.0). [#404](https://github.com/EltonChou/TwitterMediaHarvest/pull/404)
+
 ## [4.5.12] - 2026-11-29
 ### Added
 - Show a loading spinner on the download history Import button while a history file is being imported, and refresh the history table once the import succeeds.
@@ -331,6 +336,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Fixed download button color in reply-restricted tweet.
 - Fixed media checking in embed tweet.
 
+[4.5.13]: https://github.com/EltonChou/TwitterMediaHarvest/compare/v4.5.12...v4.5.13
 [4.5.12]: https://github.com/EltonChou/TwitterMediaHarvest/compare/v4.5.11...v4.5.12
 [4.5.11]: https://github.com/EltonChou/TwitterMediaHarvest/compare/v4.5.10...v4.5.11
 [4.5.10]: https://github.com/EltonChou/TwitterMediaHarvest/compare/v4.5.9...v4.5.10

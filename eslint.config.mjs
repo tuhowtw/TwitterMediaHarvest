@@ -1,3 +1,4 @@
+import noUnsupportedApi from './eslint-rules/no-unsupported-api.mjs'
 import noUsingInReactFunctions from './eslint-rules/no-using-in-react-functions.mjs'
 import requireMetricsFlag from './eslint-rules/require-metrics-flag.mjs'
 import js from '@eslint/js'
@@ -39,7 +40,6 @@ export default tseslint.config(
     },
     plugins: {
       '@typescript-eslint': tsPlugin,
-      'react-hooks': reactHookPlugin,
       'require-metrics-flag': {
         rules: { 'require-metrics-flag': requireMetricsFlag },
       },
@@ -65,7 +65,6 @@ export default tseslint.config(
           allowSeparatedGroups: true,
         },
       ],
-      ...reactHookPlugin.configs['recommended-latest'].rules,
       // ponytail: syntactic only; misses React.useState and `[x, _]`.
       'no-restricted-syntax': [
         'error',
@@ -94,6 +93,24 @@ export default tseslint.config(
     rules: {
       'no-console': 'off',
     },
+  },
+  {
+    // Runs in x.com's page world without polyfills, so only native APIs of every target.
+    files: ['src/injections/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    plugins: {
+      'no-unsupported-api': {
+        rules: { 'no-unsupported-api': noUnsupportedApi },
+      },
+    },
+    rules: { 'no-unsupported-api/no-unsupported-api': 'error' },
+  },
+  {
+    files: ['src/**/*.tsx'],
+    plugins: {
+      'react-hooks': reactHookPlugin,
+    },
+    rules: { ...reactHookPlugin.configs['recommended-latest'].rules },
   },
   eslintConfigPrettier
 )

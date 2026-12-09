@@ -41,9 +41,6 @@ const setButtonStatus = (status: ButtonStatus) => (button: ButtonElement) => {
 const isDownloadingButton = (button: ButtonElement) =>
   button.classList.contains('downloading')
 
-const responseStatusToButtonStatus = (respStatus: 'ok' | 'error') =>
-  respStatus === 'ok' ? ButtonStatus.Success : ButtonStatus.Error
-
 const featureSettingsRepo = new FeatureSettingsRepository(
   new LocalExtensionStorageProxy()
 )
@@ -59,7 +56,7 @@ const removeBookmarkIfEnabled = (button: ButtonElement) => {
     })
 }
 
-const buttonClickHandler = (e: MouseEvent) => {
+const buttonClickHandler = async (e: MouseEvent) => {
   e.stopImmediatePropagation()
   const target = e.target
   if (!(target instanceof Element)) return
@@ -80,12 +77,14 @@ const buttonClickHandler = (e: MouseEvent) => {
     ...value.mapBy(props => props),
     folder,
   })
-  sendMessage(message)
-    .then(resp => {
-      setButtonStatus(responseStatusToButtonStatus(resp.status))(button)
-      if (resp.status === 'ok') removeBookmarkIfEnabled(button)
-    })
-    .catch(() => setButtonStatus(ButtonStatus.Error)(button))
+  try {
+    const response = await sendMessage(message)
+    const ok = response?.status === 'ok'
+    setButtonStatus(ok ? ButtonStatus.Success : ButtonStatus.Error)(button)
+    if (ok) removeBookmarkIfEnabled(button)
+  } catch {
+    setButtonStatus(ButtonStatus.Error)(button)
+  }
 }
 
 export const makeButtonListener = <T extends ButtonElement>(button: T): T => {
