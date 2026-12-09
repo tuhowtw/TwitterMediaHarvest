@@ -17,29 +17,8 @@ const enum Query {
   ShareAction = '[data-engagement-action="share"]',
 }
 
-/**
- * Since 2026-12 the timeline list has no `urt:` container; it is the list
- * holding the first article in `main`.
- */
-const getStreamContainer = (): HTMLElement | undefined =>
-  $(Query.Stream) ?? $('main section article')?.closest('ul') ?? undefined
-
-/** Stream items, such as the one holding the media tab's grid (`role="list"` of tiles). */
-const getStreamItems = () => {
-  const stream = getStreamContainer()
-  return stream ? $$(':scope > li', stream) : []
-}
-
-const getStreamItemOf = (stream: HTMLElement | undefined, ele: Element) => {
-  const item = ele.closest<HTMLElement>('li')
-  return stream && item?.parentElement === stream ? item : undefined
-}
-
-/** Articles in an added node, including the node itself. */
-const getArticlesIn = (node: Node): HTMLElement[] => {
-  if (!(node instanceof HTMLElement)) return []
-  return node.tagName === 'ARTICLE' ? [node] : $$('article', node)
-}
+/** Stream item holding the media tab's grid (`role="list"` of tiles). */
+const GridItem = `${Query.Stream} > li`
 
 /**
  * The viewer's own action bar holds the only share button outside the thread
@@ -71,7 +50,7 @@ const getMediaViewer = () =>
   )?.closest<HTMLElement>('[role="presentation"]')
 
 const isStreamObserved = () => {
-  const streamEle = getStreamContainer()
+  const streamEle = $(Query.Stream)
   return streamEle ? isElementObserved(streamEle) : false
 }
 
@@ -118,18 +97,13 @@ export default class XMediaObserver implements IHarvestObserver {
 
       const articles = new Set<HTMLElement>()
       const grids = new Set<HTMLElement>()
-      const stream = getStreamContainer()
-      for (const { target, addedNodes } of mutations) {
+      for (const { target } of mutations) {
         if (!(target instanceof Element)) continue
         const article = target.closest('article')
         if (article instanceof HTMLElement && canArticleBeAppended(article))
           articles.add(article)
-        // Articles mounted as a whole, in case the stream observer is not attached.
-        for (const node of addedNodes)
-          for (const added of getArticlesIn(node))
-            if (canArticleBeAppended(added)) articles.add(added)
         // The media grid grows inside its stream item, which the stream observer can't see.
-        const grid = getStreamItemOf(stream, target)
+        const grid = target.closest<HTMLElement>(GridItem)
         if (grid) grids.add(grid)
       }
       if (this.options.autoRevealNsfw) grids.forEach(revealGridTiles)
@@ -152,7 +126,7 @@ export default class XMediaObserver implements IHarvestObserver {
       if (articleHasMedia(article)) makeHarvester(article)
     }
 
-    if (this.options.autoRevealNsfw) getStreamItems().forEach(revealGridTiles)
+    if (this.options.autoRevealNsfw) $$(GridItem).forEach(revealGridTiles)
   }
 
   observeStream() {
@@ -177,7 +151,7 @@ export default class XMediaObserver implements IHarvestObserver {
 
     const streamContainer = isAnonymousMode()
       ? $('article')?.closest('ul')
-      : getStreamContainer()
+      : $(Query.Stream)
     if (streamContainer) observeElement('Stream', streamContainer, mutaionCb)
   }
 

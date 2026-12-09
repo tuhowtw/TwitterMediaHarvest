@@ -6,12 +6,7 @@
 import { elementExists } from 'select-dom'
 
 export const isStreamLoaded = () => {
-  // Since 2026-12 the timeline has no `urt:` container.
-  if (isX())
-    return (
-      elementExists('section div[id^="urt:"]') ||
-      elementExists('main section article')
-    )
+  if (isX()) return elementExists('section div[id^="urt:"]')
 
   // For legacy anonymous mode
   if (isAnonymousMode()) {
