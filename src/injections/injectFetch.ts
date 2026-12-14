@@ -3,6 +3,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
+import './mediaTabPhotos'
+
 const Pattern = Object.freeze({
   tweetRelated:
     /^(?:\/i\/api)?\/graphql\/(?<queryId>.+)?\/(?<queryName>TweetDetail|TweetResultByRestId|UserTweets|UserMedia|HomeTimeline|HomeLatestTimeline|UserTweetsAndReplies|UserHighlightsTweets|UserArticlesTweets|Bookmarks|Likes|CommunitiesExploreTimeline|ListLatestTweetsTimeline|SearchTimeline|UserOriginalsTimeline|SearchByRawQuery|UserRepliesTimeline|UserRepostsTimeline|UserVideoTimeline|UserPhotoTimeline|likesQuery|BookmarkTimeline|tweetNotificationsQuery|ListTimeline)$/,
